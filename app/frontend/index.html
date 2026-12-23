@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LearnLens | Learning Gap Detection & Targeted Revision</title>
+    <link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+
+    <!-- =====================================================================
+         SECTION 1: TOP NAVIGATION BAR
+         Displays app branding, live PostgreSQL health indicator, and logged-in user info.
+         ===================================================================== -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <div class="brand-logo">LL</div>
+            <div>
+                <h1>LearnLens</h1>
+                <span class="brand-sub">Learning Gap Detection &bull; CET 322</span>
+            </div>
+        </div>
+
+        <div class="nav-right">
+            <!-- Live health status pill updated by checkHealth() in script.js -->
+            <div id="healthPill" class="health-pill checking">
+                <span class="pulse-dot"></span>
+                <span id="statusText">Checking DB...</span>
+            </div>
+
+            <!-- Logged-in user info & logout button (hidden when logged out) -->
+            <div id="userControls" class="user-controls hidden">
+                <div class="user-badge">
+                    <span id="navUserName">User</span>
+                    <span id="navUserRole" class="role-chip">Role</span>
+                </div>
+                <button id="logoutBtn" class="btn btn-outline btn-sm" type="button">Logout</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Floating toast notification container for feedback messages -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <main class="container">
+
+        <!-- =================================================================
+             SECTION 2: AUTHENTICATION VIEW (Login & Student Registration)
+             Server validates email/password and auto-detects Instructor vs Student.
+             ================================================================= -->
+        <section id="authSection" class="auth-wrapper">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <h2>Welcome to LearnLens</h2>
+                    <p>Sign in with your account &mdash; the server automatically routes Instructors and Students to their workspace.</p>
+                </div>
+
+                <!-- Switch between Sign In and Create Student Account -->
+                <div class="auth-tabs">
+                    <button id="showLoginTab" class="auth-tab active" type="button">Sign In</button>
+                    <button id="showRegisterTab" class="auth-tab" type="button">Student Sign Up</button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="loginForm" class="auth-form">
+                    <div class="form-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input id="loginEmail" type="email" placeholder="e.g. student@learnlens.edu" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <input id="loginPassword" type="password" placeholder="Enter your password" required>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">Sign In</button>
+
+                    <!-- Quick Demo Credentials for easy testing & presentation -->
+                    <div class="demo-box">
+                        <p class="demo-title">Quick Demo Login:</p>
+                        <div class="demo-buttons">
+                            <button type="button" class="btn btn-soft btn-sm" onclick="fillDemoLogin('student@learnlens.edu', '123456')">
+                                Student (Kirolos)
+                            </button>
+                            <button type="button" class="btn btn-soft btn-sm" onclick="fillDemoLogin('mazen@learnlens.edu', '123456')">
+                                Student (Mazen - Low Score)
+                            </button>
+                            <button type="button" class="btn btn-soft btn-sm" onclick="fillDemoLogin('instructor@learnlens.edu', 'admin123')">
+                                Instructor / Admin
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Student Registration Form -->
+                <form id="registerForm" class="auth-form hidden">
+                    <div class="form-group">
+                        <label for="regName">Full Name</label>
+                        <input id="regName" type="text" placeholder="Your full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="regEmail">Email Address</label>
+                        <input id="regEmail" type="email" placeholder="name@learnlens.edu" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="regPassword">Password</label>
+                        <input id="regPassword" type="password" minlength="4" placeholder="Minimum 4 characters" required>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">Create Student Account</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             SECTION 3: STUDENT DASHBOARD
+             Shows Subjects -> Subject Quizzes (Score/Result or Live Countdown),
+             Quiz Taking Runner, Learning Gap Map + Revision Links, and Inbox.
+             ================================================================= -->
+        <section id="studentSection" class="dashboard hidden">
+            <div class="dashboard-top">
+                <div>
+                    <h2>Student Learning Workspace</h2>
+                    <p class="muted">Select a subject to view its quizzes, live exam countdowns, grades, and targeted revision sources.</p>
+                </div>
+                <div class="tab-bar">
+                    <button id="studentTabSubjects" class="tab-btn active" type="button">My Subjects</button>
+                    <button id="studentTabMessages" class="tab-btn" type="button">
+                        Instructor Messages <span id="unreadBadge" class="badge hidden">0</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3A. Subjects Grid View -->
+            <div id="studentSubjectsView">
+                <div id="studentSubjectsGrid" class="cards-grid"></div>
+            </div>
+
+            <!-- 3B. Quizzes Inside Selected Subject View -->
+            <div id="studentSubjectQuizzesView" class="hidden">
+                <div class="sub-header">
+                    <button id="backToSubjectsBtn" class="btn btn-outline btn-sm" type="button">&larr; Back to Subjects</button>
+                    <div>
+                        <h3 id="selectedSubjectTitle">Subject</h3>
+                        <p id="selectedSubjectDesc" class="muted"></p>
+                    </div>
+                </div>
+                <div id="subjectQuizzesList" class="quizzes-stack"></div>
+            </div>
+
+            <!-- 3C. Active Quiz Taking View -->
+            <div id="quizRunnerView" class="hidden">
+                <div class="sub-header">
+                    <button id="cancelQuizBtn" class="btn btn-outline btn-sm" type="button">&larr; Back</button>
+                    <div>
+                        <h3 id="activeQuizTitle">Quiz</h3>
+                        <p id="activeQuizMeta" class="muted"></p>
+                    </div>
+                </div>
+                <form id="quizRunnerForm" class="quiz-runner-form">
+                    <div id="quizQuestionsContainer"></div>
+                    <div class="runner-footer">
+                        <button class="btn btn-primary" type="submit">Submit Answers &amp; View Gap Map</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 3D. Quiz Result & Learning Gap Map View -->
+            <div id="attemptResultView" class="hidden">
+                <div class="sub-header">
+                    <button id="backFromResultBtn" class="btn btn-outline btn-sm" type="button">&larr; Back</button>
+                    <h3>Quiz Result &amp; Learning Gap Map</h3>
+                </div>
+                <div id="attemptResultContent"></div>
+            </div>
+
+            <!-- 3E. Student Messages Inbox View -->
+            <div id="studentMessagesView" class="hidden">
+                <div class="panel">
+                    <h3>Messages from Your Instructor</h3>
+                    <div id="studentMessagesList" class="messages-list"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             SECTION 4: INSTRUCTOR (ADMIN) DASHBOARD
+             Allows creating quizzes, configuring grade rules, managing revision
+             links, viewing all students' attempts, and sending direct messages.
+             ================================================================= -->
+        <section id="instructorSection" class="dashboard hidden">
+            <div class="dashboard-top">
+                <div>
+                    <h2>Instructor Control Panel</h2>
+                    <p class="muted">Create quizzes, customize grading rules &amp; revision links, monitor student performance, and message students.</p>
+                </div>
+                <div class="tab-bar">
+                    <button class="tab-btn active" data-inst-tab="overview" type="button">Analytics</button>
+                    <button class="tab-btn" data-inst-tab="students" type="button">Students &amp; Grades</button>
+                    <button class="tab-btn" data-inst-tab="create" type="button">Create Quiz &amp; Topics</button>
+                    <button class="tab-btn" data-inst-tab="settings" type="button">Grading Rules &amp; Sources</button>
+                </div>
+            </div>
+
+            <!-- 4A. Overview & Topic Analytics Tab -->
+            <div id="instTab-overview" class="inst-tab-pane">
+                <div id="instructorStatsGrid" class="stats-grid"></div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Topic Performance Across Students</h3>
+                        <select id="analyticsQuizSelect" class="select-input">
+                            <option value="all">All Quizzes Combined</option>
+                        </select>
+                    </div>
+                    <div id="instructorAnalyticsList" class="gap-list"></div>
+                </div>
+            </div>
+
+            <!-- 4B. Students Attempts Table & Sent Messages Tab -->
+            <div id="instTab-students" class="inst-tab-pane hidden">
+                <div class="panel">
+                    <h3>Student Quiz Attempts &amp; Scores</h3>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Quiz</th>
+                                    <th>Score</th>
+                                    <th>Evaluation</th>
+                                    <th>Submitted</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="instructorAttemptsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>Sent Messages History</h3>
+                    <div id="instructorSentMessages" class="messages-list"></div>
+                </div>
+            </div>
+
+            <!-- 4C. Create Subject & Quiz Builder Tab -->
+            <div id="instTab-create" class="inst-tab-pane hidden">
+                <div class="two-col">
+                    <!-- Add New Subject / Topic -->
+                    <div class="panel">
+                        <h3>Add New Subject / Topic</h3>
+                        <form id="createTopicForm" class="stack-form">
+                            <div class="form-group">
+                                <label for="newTopicName">Subject / Topic Name</label>
+                                <input id="newTopicName" type="text" placeholder="e.g. Cloud Security" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="newTopicDesc">Description</label>
+                                <textarea id="newTopicDesc" rows="2" placeholder="Brief description of this subject"></textarea>
+                            </div>
+                            <button class="btn btn-primary" type="submit">Add Subject</button>
+                        </form>
+                    </div>
+
+                    <!-- Quiz Builder (Step 1: Quiz Info -> Step 2: Dedicated Questions Page with Numbered List) -->
+                    <div class="panel">
+                        <!-- STEP 1: Create Quiz Title & Settings -->
+                        <form id="quizInfoStepForm" class="stack-form">
+                            <div class="qb-editor-top">
+                                <h3 style="margin:0;">Create New Quiz &mdash; Step 1: Quiz Info</h3>
+                                <span class="subject-tag">Step 1 of 2</span>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="quizTitle">Quiz Title (اسم الكويز)</label>
+                                    <input id="quizTitle" type="text" placeholder="e.g. Docker Midterm Quiz" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="quizTopicSelect">Primary Subject</label>
+                                    <select id="quizTopicSelect" required></select>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="quizDesc">Description</label>
+                                <input id="quizDesc" type="text" placeholder="Short summary of the quiz">
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="quizScheduledAt">Start Date/Time (Optional - for Countdown)</label>
+                                    <input id="quizScheduledAt" type="datetime-local">
+                                </div>
+                                <div class="form-group">
+                                    <label for="quizDeadlineAt">Deadline Date/Time (Optional)</label>
+                                    <input id="quizDeadlineAt" type="datetime-local">
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="quizDuration">Duration (Minutes)</label>
+                                    <input id="quizDuration" type="number" min="1" value="15">
+                                </div>
+                                <div class="form-group">
+                                    <label for="quizAllowRetake">Allow Student Retake? (إعادة المحاولة)</label>
+                                    <select id="quizAllowRetake">
+                                        <option value="true" selected>Yes - Retake Allowed (مسموح)</option>
+                                        <option value="false">No - One Attempt Only (غير مسموح)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button class="btn btn-primary" type="submit">Next: Open Questions Page &rarr;</button>
+                        </form>
+
+                        <!-- STEP 2: Questions Page (Empty List starting with #1 + Active Question Editor) -->
+                        <div id="quizQuestionsStepPage" class="hidden">
+                            <div class="qb-editor-top" style="margin-bottom:14px; flex-wrap:wrap;">
+                                <div>
+                                    <h3 id="qbPageQuizTitle" style="margin:0;">Quiz Title</h3>
+                                    <span class="muted">Step 2 of 2 &bull; Build questions using the numbered list</span>
+                                </div>
+                                <div style="display:flex; gap:8px;">
+                                    <button id="backToQuizInfoBtn" class="btn btn-outline btn-sm" type="button">&larr; Edit Quiz Info</button>
+                                    <button id="publishQuizBtn" class="btn btn-primary btn-sm" type="button">Publish Quiz</button>
+                                </div>
+                            </div>
+
+                            <div class="qb-workspace">
+                                <!-- Left Column: Numbered Questions List (starts with #1 empty, adds #2 on save) -->
+                                <div class="qb-sidebar">
+                                    <div class="qb-sidebar-head">
+                                        <strong>Questions List</strong>
+                                        <span id="qbSavedBadge" class="subject-tag">0 Saved</span>
+                                    </div>
+                                    <div id="qbQuestionsList" class="qb-list"></div>
+                                </div>
+
+                                <!-- Right Column: Active Question Editor -->
+                                <div id="qbEditorBox" class="builder-question-box">
+                                    <div class="qb-editor-top">
+                                        <strong id="qbEditorTitle">Question #1</strong>
+                                        <span id="qbModeBadge" class="subject-tag">New / Empty</span>
+                                    </div>
+
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="qbType">Question Type (نوع السؤال)</label>
+                                            <select id="qbType">
+                                                <option value="mcq">Multiple Choice (اختر)</option>
+                                                <option value="true_false">True / False (صح وغلط)</option>
+                                                <option value="essay">Essay / Written (مقالي)</option>
+                                                <option value="matching">Matching (توصيل)</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="qbTopic">Question Topic</label>
+                                            <select id="qbTopic"></select>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="qbText">Question Text</label>
+                                        <input id="qbText" type="text" placeholder="Write the question here...">
+                                    </div>
+
+                                    <!-- Type 1: MCQ Options -->
+                                    <div id="qbMcqFields" class="qb-type-fields">
+                                        <label style="font-size:13px; font-weight:600;">Options (select the correct answer):</label>
+                                        <div class="option-edit-row"><input type="radio" name="qbMcqCorrect" value="0" checked><input class="qb-mcq-opt" type="text" placeholder="Option 1"></div>
+                                        <div class="option-edit-row"><input type="radio" name="qbMcqCorrect" value="1"><input class="qb-mcq-opt" type="text" placeholder="Option 2"></div>
+                                        <div class="option-edit-row"><input type="radio" name="qbMcqCorrect" value="2"><input class="qb-mcq-opt" type="text" placeholder="Option 3"></div>
+                                        <div class="option-edit-row"><input type="radio" name="qbMcqCorrect" value="3"><input class="qb-mcq-opt" type="text" placeholder="Option 4"></div>
+                                    </div>
+
+                                    <!-- Type 2: True / False -->
+                                    <div id="qbTfFields" class="qb-type-fields hidden">
+                                        <label style="font-size:13px; font-weight:600;">Select Correct Answer:</label>
+                                        <div style="display:flex; gap:16px;">
+                                            <label class="option-label" style="flex:1;"><input type="radio" name="qbTfCorrect" value="True" checked> True (صح)</label>
+                                            <label class="option-label" style="flex:1;"><input type="radio" name="qbTfCorrect" value="False"> False (غلط)</label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Type 3: Essay -->
+                                    <div id="qbEssayFields" class="qb-type-fields hidden">
+                                        <div class="form-group">
+                                            <label for="qbModelAnswer">Model Answer / Keywords (Optional - comma-separated)</label>
+                                            <textarea id="qbModelAnswer" rows="2" placeholder="e.g. isolation, container, namespace"></textarea>
+                                        </div>
+                                    </div>
+
+                                    <!-- Type 4: Matching Pairs -->
+                                    <div id="qbMatchingFields" class="qb-type-fields hidden">
+                                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                                            <label style="font-size:13px; font-weight:600;">Matching Pairs (Left &harr; Right):</label>
+                                            <button id="addMatchingPairBtn" class="btn btn-soft btn-sm" type="button">+ Add Pair</button>
+                                        </div>
+                                        <div id="qbMatchingPairsList" class="qb-type-fields"></div>
+                                    </div>
+
+                                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+                                        <button id="saveQuestionBtn" class="btn btn-primary" type="button">Save Question</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4D. Grading Thresholds & Revision Links Manager Tab -->
+            <div id="instTab-settings" class="inst-tab-pane hidden">
+                <div class="two-col">
+                    <!-- Configurable Grading Thresholds -->
+                    <div class="panel">
+                        <h3>Grading Cutoffs &amp; Evaluation Labels</h3>
+                        <p class="muted">Customize the percentage thresholds used to evaluate student scores and trigger revision sources.</p>
+                        <form id="gradingSettingsForm" class="stack-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="rulePoorMax">Poor Below (%)</label>
+                                    <input id="rulePoorMax" type="number" min="10" max="80" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="ruleReviewMax">Needs Review Up To (%)</label>
+                                    <input id="ruleReviewMax" type="number" min="20" max="95" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="rulePoorLabel">Poor Evaluation Label (&lt; Poor %)</label>
+                                <input id="rulePoorLabel" type="text" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ruleReviewLabel">Review Evaluation Label</label>
+                                <input id="ruleReviewLabel" type="text" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ruleGoodLabel">Good Evaluation Label (&gt; Review %)</label>
+                                <input id="ruleGoodLabel" type="text" required>
+                            </div>
+                            <button class="btn btn-primary" type="submit">Save Grading Rules</button>
+                        </form>
+                    </div>
+
+                    <!-- Targeted Revision Sources Manager -->
+                    <div class="panel">
+                        <h3>Targeted Revision Sources</h3>
+                        <form id="addRevisionLinkForm" class="stack-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="linkTopicSelect">Topic</label>
+                                    <select id="linkTopicSelect" required></select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="linkTargetLevel">Target Student Level</label>
+                                    <select id="linkTargetLevel">
+                                        <option value="poor">Poor (&lt; cutoff)</option>
+                                        <option value="review">Needs Review</option>
+                                        <option value="good">Good (Advanced)</option>
+                                        <option value="all">All Levels</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="linkTitle">Resource Title</label>
+                                <input id="linkTitle" type="text" placeholder="e.g. Docker Volumes Official Docs" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="linkUrl">Resource URL</label>
+                                <input id="linkUrl" type="url" placeholder="https://..." required>
+                            </div>
+                            <button class="btn btn-primary" type="submit">Add Revision Source</button>
+                        </form>
+
+                        <hr class="divider">
+                        <div id="revisionLinksList" class="links-manage-list"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =====================================================================
+         SECTION 5: SEND MESSAGE MODAL (Instructor -> Student)
+         Opens when clicking "Send Message" next to any student attempt.
+         ===================================================================== -->
+    <div id="messageModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Send Message to <span id="msgRecipientName">Student</span></h3>
+                <button id="closeModalBtn" class="btn-icon" type="button">&times;</button>
+            </div>
+            <form id="sendMessageForm" class="stack-form">
+                <input id="msgRecipientId" type="hidden">
+                <input id="msgAttemptId" type="hidden">
+                <div class="form-group">
+                    <label for="msgSubject">Subject</label>
+                    <input id="msgSubject" type="text" placeholder="e.g. Feedback on your Cloud Quiz" required>
+                </div>
+                <div class="form-group">
+                    <label for="msgBody">Message</label>
+                    <textarea id="msgBody" rows="4" placeholder="Write guidance or study instructions for this student..." required></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button id="cancelModalBtn" class="btn btn-outline" type="button">Cancel</button>
+                    <button class="btn btn-primary" type="submit">Send Message</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer class="footer">
+        LearnLens &bull; Learning Gap Detection &amp; Targeted Revision Platform &bull; CET 322 Cloud Computing
+    </footer>
+
+    <script src="script.js?v=4"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+# ============================================================================
+# Stage 3: LearnLens Application Deployment (2 Replicas + Readiness Probe)
+# Uses the exact same learnlens-app:v1 image from Stage 2 without code changes.
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learnlens-app
+  labels:
+    app: learnlens
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: learnlens
+  template:
+    metadata:
+      labels:
+        app: learnlens
+    spec:
+      containers:
+        - name: learnlens-app
+          image: learnlens-app:v1
+          # IfNotPresent ensures Kubernetes uses the local image loaded into Minikube
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DB_HOST
+              value: "postgres-service"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: "learnlens"
+            - name: DB_USER
+              value: "learnlens_user"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: learnlens-db-secret
+                  key: DB_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

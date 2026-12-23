@@ -1,0 +1,47 @@
+services:
+  app:
+    image: learnlens-app:v1
+    build:
+      context: ../../app
+      dockerfile: Dockerfile
+    container_name: learnlens-app
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: learnlens
+      DB_USER: learnlens_user
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - learnlens_network
+
+  db:
+    image: postgres:16
+    container_name: learnlens-db
+    environment:
+      POSTGRES_DB: learnlens
+      POSTGRES_USER: learnlens_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - learnlens_data:/var/lib/postgresql/data
+      - ../../database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../../database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learnlens_user -d learnlens"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - learnlens_network
+
+networks:
+  learnlens_network:
+    driver: bridge
+
+volumes:
+  learnlens_data:

@@ -1,0 +1,21 @@
+# ============================================================================
+# Stage 1: systemd Service Unit for LearnLens on Ubuntu VM
+# Install path: /etc/systemd/system/learnlens.service
+# Update User and WorkingDirectory if your Linux username or path differs.
+# ============================================================================
+
+[Unit]
+Description=LearnLens Node.js Web Application (CET 322)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=kero
+WorkingDirectory=/home/kero/LearnLens/app/backend
+ExecStart=/usr/bin/node /home/kero/LearnLens/app/backend/server.js
+Restart=on-failure
+RestartSec=3
+EnvironmentFile=/home/kero/LearnLens/app/backend/.env
+
+[Install]
+WantedBy=multi-user.target

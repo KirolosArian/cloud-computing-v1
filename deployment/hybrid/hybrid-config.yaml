@@ -1,0 +1,14 @@
+# ============================================================================
+# Stage 4 (Hybrid): ConfigMap pointing Kubernetes Pods to PostgreSQL on Ubuntu VM
+# Update DB_HOST to match your Ubuntu VM's private IP (check with `hostname -I`).
+# ============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: learnlens-hybrid-config
+data:
+  PORT: "3000"
+  DB_HOST: "192.168.222.131"
+  DB_PORT: "5432"
+  DB_NAME: "learnlens"
+  DB_USER: "learnlens_user"

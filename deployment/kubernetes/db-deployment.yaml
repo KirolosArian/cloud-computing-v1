@@ -1,0 +1,49 @@
+# ============================================================================
+# Stage 3: PostgreSQL Deployment (Single Replica + Persistent Volume)
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learnlens-db
+  labels:
+    app: learnlens-db
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: learnlens-db
+  template:
+    metadata:
+      labels:
+        app: learnlens-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: "learnlens"
+            - name: POSTGRES_USER
+              value: "learnlens_user"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: learnlens-db-secret
+                  key: DB_PASSWORD
+            # Subdirectory avoids permission conflicts with lost+found on mounted PVC
+            - name: PGDATA
+              value: "/var/lib/postgresql/data/pgdata"
+          volumeMounts:
+            - name: postgres-storage
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U learnlens_user -d learnlens"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: postgres-storage
+          persistentVolumeClaim:
+            claimName: learnlens-db-pvc

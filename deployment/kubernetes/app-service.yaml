@@ -1,0 +1,19 @@
+# ============================================================================
+# Stage 3: NodePort Service exposing LearnLens App Pods on Port 3000
+# Access via: minikube service learnlens-service
+# ============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: learnlens-service
+  labels:
+    app: learnlens
+spec:
+  type: NodePort
+  selector:
+    app: learnlens
+  ports:
+    - protocol: TCP
+      port: 3000
+      targetPort: 3000
+      nodePort: 30080

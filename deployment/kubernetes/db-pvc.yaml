@@ -1,0 +1,16 @@
+# ============================================================================
+# Stage 3: PersistentVolumeClaim for PostgreSQL inside Minikube
+# Keeps database files safe across PostgreSQL Pod restarts or recreations.
+# ============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: learnlens-db-pvc
+  labels:
+    app: learnlens-db
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

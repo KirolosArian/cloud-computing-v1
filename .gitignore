@@ -1,0 +1,14 @@
+# Dependencies & Local Build Outputs
+**/node_modules/
+npm-debug.log*
+
+# Local Secrets & Environment Files (Never commit real passwords or secrets)
+**/.env
+**/.env.*
+!**/.env.example
+deployment/kubernetes/db-secret.yaml
+
+# Docker Archive & OS Files
+*.tar
+.DS_Store
+Thumbs.db

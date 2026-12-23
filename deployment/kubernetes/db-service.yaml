@@ -1,0 +1,18 @@
+# ============================================================================
+# Stage 3: Internal ClusterIP Service for PostgreSQL
+# Allows LearnLens App Pods to connect using DB_HOST=postgres-service.
+# ============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-service
+  labels:
+    app: learnlens-db
+spec:
+  type: ClusterIP
+  selector:
+    app: learnlens-db
+  ports:
+    - protocol: TCP
+      port: 5432
+      targetPort: 5432

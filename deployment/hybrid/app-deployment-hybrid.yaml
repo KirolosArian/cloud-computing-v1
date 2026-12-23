@@ -1,0 +1,48 @@
+# ============================================================================
+# Stage 4 (Hybrid): LearnLens App Deployment in Kubernetes -> VM PostgreSQL
+# Uses the exact same learnlens-app:v1 Docker image from Stage 2 without rebuild.
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learnlens-app
+  labels:
+    app: learnlens
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: learnlens
+  template:
+    metadata:
+      labels:
+        app: learnlens
+    spec:
+      containers:
+        - name: learnlens-app
+          image: learnlens-app:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: learnlens-hybrid-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: learnlens-db-secret
+                  key: DB_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
